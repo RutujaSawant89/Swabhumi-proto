@@ -1,0 +1,45 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "DISTRICT": "Khordha", "status": "green" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[85.6, 20.0], [85.9, 20.0], [85.9, 20.3], [85.6, 20.3], [85.6, 20.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "DISTRICT": "Cuttack", "status": "yellow" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[85.8, 20.3], [86.2, 20.3], [86.2, 20.7], [85.8, 20.7], [85.8, 20.3]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "DISTRICT": "Puri", "status": "red" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[85.5, 19.6], [85.9, 19.6], [85.9, 20.0], [85.5, 20.0], [85.5, 19.6]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "DISTRICT": "Ganjam", "status": "green" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[84.5, 19.2], [85.0, 19.2], [85.0, 19.7], [84.5, 19.7], [84.5, 19.2]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "DISTRICT": "Sambalpur", "status": "yellow" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[83.5, 21.3], [84.0, 21.3], [84.0, 21.8], [83.5, 21.8], [83.5, 21.3]]]
+      }
+    }
+  ]
+}
