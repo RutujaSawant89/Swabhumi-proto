@@ -1,221 +1,168 @@
-// src/components/MapContainer.jsx
 import React, { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import * as turf from "@turf/turf";
-import { assetsGeoJSON } from "../data/assetsGeoJSON";
 
-/**
- * MapContainer
- * Props:
- *  - onSelect(selectedDistrictProps)  // called when a district is clicked
- *  - selectedDistrictId               // optional string to programmatically highlight
- */
-export default function MapContainer({ onSelect = () => {}, selectedDistrictId = null }) {
+export default function MapContainer({
+  onSelect = ()=>{},
+  selectedDistrictName = null,   // string (district name)
+  selectedVillageId = null       // village id chosen in LeftPanel
+}) {
   const mapRef = useRef(null);
-  const districtsLayerRef = useRef(null);
-  const [year, setYear] = useState(2025);
+  const districtLayerRef = useRef(null);
+  const villagesLayerRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
 
-  // fallback getMockYearly (single declaration)
-  function getMockYearly(id) {
-    const y = {};
-    for (let yr = 2017; yr <= 2025; yr++) y[yr] = Math.floor(Math.random() * 100);
-    return y;
-  }
-
-  function baseStyle(feature) {
-    const status = (feature.properties && feature.properties.status) || "unknown";
-    const s = { weight: 1, color: "#334155", fillOpacity: 0.35 };
-    if (status === "green") { s.fillColor = "#10b981"; s.color = "#047857"; }
-    else if (status === "yellow") { s.fillColor = "#f59e0b"; s.color = "#92400e"; }
-    else if (status === "red") { s.fillColor = "#ef4444"; s.color = "#7f1d1d"; }
-    else s.fillColor = "#94a3b8";
-    return s;
-  }
-
-  function choroplethStyle(_, yearVal) {
-    const val = yearVal ?? 0;
-    const max = 100;
-    const r = Math.round(255 * Math.min(1, val / max));
-    const g = Math.round(170 - 120 * Math.min(1, val / max));
-    const b = 60;
-    return { weight: 1, color: "#222", fillColor: `rgb(${r},${g},${b})`, fillOpacity: 0.6 };
-  }
-
-  function computeAssetCounts(districtFeature) {
-    try {
-      const poly = districtFeature.geometry ? turf.feature(districtFeature.geometry) : null;
-      if (!poly) return { pond: 0, farm: 0, forest: 0 };
-      const counts = { pond: 0, farm: 0, forest: 0 };
-      (assetsGeoJSON.features || []).forEach(a => {
-        try {
-          if (a.geometry.type === "Point") {
-            const pt = turf.point(a.geometry.coordinates);
-            if (turf.booleanPointInPolygon(pt, poly)) counts[a.properties.type] = (counts[a.properties.type] || 0) + 1;
-          } else {
-            const aPoly = turf.feature(a.geometry);
-            if (turf.booleanIntersects(aPoly, poly) || turf.booleanContains(aPoly, poly)) {
-              counts[a.properties.type] = (counts[a.properties.type] || 0) + 1;
-            }
-          }
-        } catch (e) { /* ignore per-feature errors */ }
-      });
-      return counts;
-    } catch (e) {
-      console.warn("asset count error", e);
-      return { pond: 0, farm: 0, forest: 0 };
-    }
-  }
-
+  // init map and load district layer
   useEffect(() => {
-    if (mapRef.current) return; // already inited
-    const map = L.map("map", { preferCanvas: true }).setView([20.3, 85.8], 6);
+    if (mapRef.current) return;
+
+    const map = L.map("map", { preferCanvas: true }).setView([20.3,85.8], 6);
     mapRef.current = map;
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(map);
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
-      maxZoom: 18
-    }).addTo(map);
-
-    // show assets (small demo layer)
-    try {
-      L.geoJSON(assetsGeoJSON, {
-        pointToLayer: (feat, latlng) => {
-          if (feat.properties.type === "pond") {
-            return L.circleMarker(latlng, { radius: 6, fillColor: "#06b6d4", color: "#055e6e", fillOpacity: 1, weight: 1 });
-          }
-          return L.circleMarker(latlng, { radius: 4, fillColor: "#94a3b8", color: "#475569", fillOpacity: 0.9 });
-        },
-        style: (f) => {
-          if (f.properties.type === "farm") return { color: "#b45309", fillColor: "#f59e0b", fillOpacity: 0.4 };
-          if (f.properties.type === "forest") return { color: "#15803d", fillColor: "#10b981", fillOpacity: 0.25 };
-          return {};
-        },
-        onEachFeature: (f, layer) => layer.bindTooltip(f.properties.name || f.properties.type)
-      }).addTo(map);
-    } catch (err) {
-      console.warn("assets layer failed", err);
-    }
-
-    // fetch Odisha districts geojson from public/data/
     fetch("/data/odisha_districts.geojson")
-      .then(res => {
-        if (!res.ok) throw new Error(`GeoJSON fetch failed: ${res.status} ${res.statusText}`);
-        return res.json();
-      })
-      .then(geojson => {
-        if (!geojson || !Array.isArray(geojson.features)) {
-          console.error("Invalid GeoJSON fetched:", geojson);
-          return;
-        }
-
-        // ensure yearly exists
-        geojson.features.forEach(f => {
-          if (!f.properties) f.properties = {};
-          if (!f.properties.yearly) f.properties.yearly = getMockYearly(f.properties.id || f.properties.district || "X");
-        });
-
-        const districtsLayer = L.geoJSON(geojson, {
-          style: baseStyle,
-          onEachFeature: (feature, layer) => {
-            const name = feature.properties.district || feature.properties.NAME_2 || feature.properties.name || "District";
-            layer.bindPopup(`<div style="font-weight:700">${name}</div>`);
-
-            layer.on("click", () => {
-              // compute area
+      .then(r => r.json())
+      .then(geo => {
+        const layer = L.geoJSON(geo, {
+          style: () => ({ weight: 1, color: "#334155", fillColor: "#2b6bff33", fillOpacity: 0.45 }),
+          onEachFeature: (feature, lyr) => {
+            const name = feature.properties?.DTNAME || feature.properties?.district || feature.properties?.NAME || "District";
+            lyr.bindTooltip(name, { direction: "auto" });
+            lyr.on("click", async () => {
+              // compute area & assets etc
               let areaHa = null;
-              try {
-                const poly = turf.feature(feature.geometry);
-                const areaSqM = turf.area(poly);
-                areaHa = +(areaSqM / 10000).toFixed(2);
-              } catch (e) { /* ignore */ }
-
-              const assets = computeAssetCounts(feature);
-              const selected = {
-                id: feature.properties.id || name,
+              try { areaHa = +(turf.area(feature) / 10000).toFixed(2); } catch(e){}
+              const sel = {
+                id: feature.properties?.DTNAME || feature.properties?.district || feature.properties?.id,
                 name,
-                claims: feature.properties.claims ?? Math.floor(Math.random() * 300),
-                rejRate: feature.properties.rejRate ?? `${Math.floor(Math.random() * 30)}%`,
-                titles: feature.properties.titles ?? Math.floor(Math.random() * 150),
                 areaHa,
-                assetCounts: assets,
-                yearly: feature.properties.yearly
+                claims: feature.properties?.claims ?? Math.floor(Math.random()*300),
+                rejRate: feature.properties?.rejRate ?? `${Math.floor(Math.random()*30)}%`,
+                assetCounts: {}
               };
-              onSelect(selected);
+              onSelect(sel);
 
-              layer.setStyle({ weight: 3, fillOpacity: 0.6 });
-              setTimeout(() => layer.setStyle(baseStyle(feature)), 3500);
+              // zoom
+              try { map.fitBounds(lyr.getBounds(), { padding: [20,20] }); } catch(e){}
             });
 
-            layer.on("mouseover", () => layer.setStyle({ weight: 2 }));
-            layer.on("mouseout", () => layer.setStyle(baseStyle(feature)));
+            lyr.on("mouseover", ()=> lyr.setStyle({ weight: 2 }));
+            lyr.on("mouseout", () => lyr.setStyle({ weight: 1, color: "#334155" }));
           }
         }).addTo(map);
 
-        districtsLayerRef.current = districtsLayer;
-        try {
-          const b = districtsLayer.getBounds();
-          if (b && b.isValid && b.isValid()) map.fitBounds(b, { padding: [20, 20] });
-        } catch (e) {
-          console.warn("fitBounds failed, using default view", e);
-        }
+        districtLayerRef.current = layer;
+        map.fitBounds(layer.getBounds(), { padding: [20,20] });
         setMapReady(true);
       })
       .catch(err => {
-        console.error("Failed to load GeoJSON (public/data/odisha_districts.geojson):", err);
+        console.error("Could not load odisha_districts.geojson", err);
       });
 
-    // cleanup
-    return () => { try { map.remove(); } catch (e) {} mapRef.current = null; districtsLayerRef.current = null; };
+    return () => {
+      try { map.remove(); } catch(e){}
+      mapRef.current = null;
+    };
   }, [onSelect]);
 
-  // recolor when slider year changes
+  // When selectedDistrictName prop changes (user picked district in left panel)
   useEffect(() => {
-    if (!districtsLayerRef.current) return;
-    districtsLayerRef.current.eachLayer(layer => {
-      const f = layer.feature;
-      const val = (f && f.properties && f.properties.yearly) ? (f.properties.yearly[year] ?? 0) : 0;
-      layer.setStyle(choroplethStyle(f, val));
-    });
-  }, [year]);
+    if (!selectedDistrictName || !districtLayerRef.current) return;
 
-  // programmatic highlight
-  useEffect(() => {
-    if (!districtsLayerRef.current || !selectedDistrictId) return;
-    districtsLayerRef.current.eachLayer(layer => {
-      const id = (layer.feature?.properties?.id || layer.feature?.properties?.district || "").toString();
-      if (id && id.toUpperCase() === selectedDistrictId.toString().toUpperCase()) {
-        layer.setStyle({ weight: 3, fillOpacity: 0.7, color: "#111" });
-        try { mapRef.current.fitBounds(layer.getBounds(), { padding: [20, 20] }); } catch {}
-        setTimeout(() => layer.setStyle(baseStyle(layer.feature)), 4000);
+    // find layer for district by matching DTNAME/district property (case-insensitive)
+    let found = null;
+    districtLayerRef.current.eachLayer(lyr => {
+      const f = lyr.feature;
+      const name = (f.properties?.DTNAME || f.properties?.district || f.properties?.NAME || "").toString();
+      if (name.toUpperCase() === selectedDistrictName.toString().toUpperCase()) {
+        found = lyr;
       }
     });
-  }, [selectedDistrictId]);
+
+    if (found) {
+      // highlight + zoom
+      found.setStyle({ weight: 3, color: "#111", fillOpacity: 0.6 });
+      try { mapRef.current.fitBounds(found.getBounds(), { padding: [20,20] }); } catch(e){}
+      setTimeout(() => {
+        // reset style after short flash
+        found.setStyle({ weight: 1, color: "#334155", fillOpacity: 0.45 });
+      }, 3000);
+
+      // load villages filtered by district: attempt combined villages file
+      fetch("/data/odisha_villages.geojson")
+        .then(r => r.json())
+        .then(geo => {
+          const filtered = (geo.features || []).filter(f => {
+            const parent = f.properties?.district || f.properties?.DTNAME || f.properties?.parent_district || "";
+            if (!parent) return false;
+            return parent.toString().toUpperCase().includes(selectedDistrictName.toString().toUpperCase());
+          });
+
+          // create or replace villages layer
+          if (villagesLayerRef.current) {
+            villagesLayerRef.current.clearLayers();
+            villagesLayerRef.current.addData(filtered);
+          } else {
+            villagesLayerRef.current = L.geoJSON(filtered, {
+              style: () => ({ color: "#1e40af", weight: 0.6, fillOpacity: 0.6 }),
+              pointToLayer: (feat, latlng) => L.circleMarker(latlng, { radius: 2, fillColor: "#1e3a8a", fillOpacity: 1 }),
+              onEachFeature: (feat, lyr) => {
+                const vname = feat.properties?.village || feat.properties?.NAME || feat.properties?.VILLAGE || "Village";
+                lyr.bindTooltip(vname);
+                lyr.on("click", () => {
+                  // zoom to clicked village
+                  try {
+                    if (feat.geometry.type === "Point") {
+                      const [lon, lat] = feat.geometry.coordinates;
+                      mapRef.current.setView([lat, lon], 15, { animate: true });
+                      onSelect({ id: feat.properties?.id || vname, name: vname });
+                    } else {
+                      mapRef.current.fitBounds(lyr.getBounds(), { padding: [20,20] });
+                      onSelect({ id: feat.properties?.id || vname, name: vname });
+                    }
+                  } catch(e){}
+                });
+              }
+            }).addTo(mapRef.current);
+          }
+        })
+        .catch(err => {
+          console.warn("No villages file or failed to load", err);
+          // If you have per-district village files, fetch per-district here.
+        });
+    } else {
+      console.warn("Selected district not found on map:", selectedDistrictName);
+    }
+  }, [selectedDistrictName, onSelect]);
+
+  // When selectedVillageId prop changes: zoom to that village if present in villagesLayer
+  useEffect(() => {
+    if (!selectedVillageId || !villagesLayerRef.current) return;
+    let found = null;
+    villagesLayerRef.current.eachLayer(lyr => {
+      const id = (lyr.feature?.properties?.id || lyr.feature?.properties?.VILLAGE_ID || lyr.feature?.properties?.NAME || lyr.feature?.properties?.village || "").toString();
+      if (id === selectedVillageId || id.toUpperCase() === selectedVillageId.toString().toUpperCase()) found = lyr;
+    });
+    if (found) {
+      try {
+        if (found.feature.geometry.type === "Point") {
+          const [lon, lat] = found.feature.geometry.coordinates;
+          mapRef.current.setView([lat, lon], 16, { animate: true });
+        } else {
+          mapRef.current.fitBounds(found.getBounds(), { padding: [20,20] });
+        }
+        found.bindPopup(found.feature.properties?.village || found.feature.properties?.NAME || "Village").openPopup();
+      } catch(e) { console.warn(e); }
+    } else {
+      console.warn("Village id not found in loaded villages:", selectedVillageId);
+    }
+  }, [selectedVillageId]);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="px-3 py-2 bg-white border-b">
-        <div className="flex items-center gap-3">
-          <div className="text-sm font-medium">Choropleth year</div>
-          <input
-            type="range"
-            min="2017"
-            max="2025"
-            value={year}
-            onChange={e => setYear(Number(e.target.value))}
-            className="flex-1"
-          />
-          <div className="w-16 text-right text-sm font-medium">{year}</div>
-        </div>
-      </div>
-
-      <div id="map" style={{ flex: 1, minHeight: 600 }} />
-      {!mapReady && (
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-4 py-2 rounded shadow">
-          Loading map…
-        </div>
-      )}
+    <div className="h-full relative">
+      <div id="map" style={{ height: "100%", minHeight: 580 }} />
+      {!mapReady && <div className="absolute inset-0 flex items-center justify-center bg-white/50">Loading map…</div>}
     </div>
   );
 }

@@ -1,41 +1,43 @@
-// src/components/RightPanel.jsx
 import React from "react";
 
-export default function RightPanel({ selected }) {
-  const assets = selected?.assetCounts || { pond: 0, farm: 0, forest: 0 };
+/*
+RightPanel receives 'selection' object from App state:
+ { id, name, areaHa, claims, rejRate, assetCounts }
+*/
+export default function RightPanel({ selection = null }) {
+  const s = selection;
   return (
-    <aside className="w-80 bg-white border-l border-gray-100 p-6">
-      <h3 className="text-lg font-semibold">Decision Support</h3>
-      <p className="text-xs text-gray-500 mb-4">FRA Atlas — Recommendations & KPIs</p>
-
-      <div className="bg-gray-50 rounded-lg p-4 mb-4 shadow-sm">
-        <div className="font-semibold">{selected?.name ?? "No selection"}</div>
-        <div className="mt-2 text-sm text-gray-600">
-          <div>Claims: {selected?.claims ?? "-"}</div>
-          <div>Rejection rate: {selected?.rejRate ?? "-"}</div>
-          <div>Titles: {selected?.titles ?? "-"}</div>
-          <div>Area: {selected?.areaHa ? `${selected.areaHa} ha` : "- ha"}</div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <div>
-            <div className="text-xs text-gray-500">Ponds</div>
-            <div className="font-bold text-lg">{assets.pond ?? 0}</div>
-          </div>
-          <div>
-            <div className="text-xs text-gray-500">Farms</div>
-            <div className="font-bold text-lg">{assets.farm ?? 0}</div>
-          </div>
-          <div>
-            <div className="text-xs text-gray-500">Forest</div>
-            <div className="font-bold text-lg">{assets.forest ?? 0}</div>
-          </div>
+    <aside className="w-80 border-l bg-white p-6 overflow-auto">
+      <div className="flex items-start justify-between">
+        <div>
+          <h3 className="text-xl font-bold text-slate-800">Decision Support</h3>
+          <div className="text-sm text-slate-500">FRA Atlas — Recommendations & KPIs</div>
         </div>
       </div>
 
-      <div className="bg-white rounded-lg p-4 shadow-sm">
-        <div className="font-semibold mb-2">DSS Recommendations</div>
-        <div className="text-sm text-gray-500">Prototype: AI + rule-based DSS will use asset counts, water-index and FRA claims to prioritise schemes.</div>
+      <div className="mt-6 bg-slate-50 rounded-lg p-4 border">
+        <div className="text-sm text-slate-500 font-medium">Selection</div>
+        <div className="mt-2 text-lg font-semibold text-slate-800">{s?.name ?? "No selection"}</div>
+
+        <div className="mt-4 text-sm space-y-2 text-slate-700">
+          <div>Area: <span className="font-medium">{s?.areaHa ? `${s.areaHa} ha` : "-"}</span></div>
+          <div>Claims: <span className="font-medium">{s?.claims ?? "-"}</span></div>
+          <div>Rejection rate: <span className="font-medium">{s?.rejRate ?? "-"}</span></div>
+        </div>
+
+        <div className="mt-4 flex gap-2">
+          <button className="bg-sky-600 text-white px-3 py-1 rounded-md">Layer on Map</button>
+          <button className="bg-emerald-500 text-white px-3 py-1 rounded-md">Apply</button>
+        </div>
+      </div>
+
+      <div className="mt-6 bg-white rounded-lg p-4 border">
+        <div className="font-semibold text-slate-700">DSS Recommendations</div>
+        <div className="mt-2 text-sm text-slate-500">No recommendations for selected area</div>
+      </div>
+
+      <div className="mt-6 text-sm text-slate-500">
+        <div>Prototype: AI + rule-based DSS will use asset counts, water-index and FRA claims to prioritise schemes.</div>
       </div>
     </aside>
   );

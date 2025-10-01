@@ -1,43 +1,37 @@
-// src/components/Header.jsx
 import React from "react";
 
 export default function Header() {
   return (
-    <header className="w-full bg-white shadow-sm border-b px-6 py-3 flex items-center justify-between">
-      {/* Left: Logo + Ministry text */}
-      <div className="flex items-center gap-3">
-        <img
-          src="/MotaLogo.png"
-          alt="Gov Logo"
-          className="h-10 w-10 object-contain"
-        />
-        <div>
-          <div className="font-semibold text-gray-900 text-sm">
-            Ministry of Tribal Affairs
+    <header className="w-full bg-white border-b border-slate-200 shadow-sm">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-20">
+          <div className="flex items-center gap-3">
+            {/* government crest / logo */}
+            <img
+              src="/logo/gov-crest.png"
+              alt="Government crest"
+              className="h-10 w-10 object-contain rounded-sm"
+              onError={(e)=>{ e.target.style.display='none'; }} 
+            />
+            <div>
+              <div className="text-xs text-slate-500">Ministry of Tribal Affairs</div>
+              <div className="text-sm text-slate-500">Government of India</div>
+            </div>
           </div>
-          <div className="text-xs text-gray-500">Government of India</div>
-        </div>
-      </div>
 
-      {/* Center: Title */}
-      <div className="text-center">
-        <h1 className="text-xl font-bold text-blue-900 uppercase tracking-wide">
-          Swabhumi — FRA Atlas
-        </h1>
-        <p className="text-xs text-gray-500">
-          A digital platform for tribal welfare
-        </p>
-      </div>
+          <div className="text-center">
+            <div className="text-2xl font-extrabold tracking-wider text-sky-700">SWABHUMI — <span className="text-slate-600">FRA ATLAS</span></div>
+            <div className="text-xs text-slate-400">A digital platform for tribal welfare</div>
+          </div>
 
-      {/* Right: Status + Language */}
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2 bg-green-50 text-green-800 px-3 py-1 rounded-md text-sm border border-green-200">
-          <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-          System Online
+          <div className="flex items-center gap-3">
+            <div className="inline-flex items-center bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full text-emerald-700 text-sm">
+              <svg className="w-4 h-4 mr-2" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              System Online
+            </div>
+            <button className="text-sm px-3 py-1 border rounded-md hover:bg-slate-100">हिन्दी</button>
+          </div>
         </div>
-        <button className="px-2 py-1 text-sm border rounded-md hover:bg-gray-100">
-          हिन्दी
-        </button>
       </div>
     </header>
   );
